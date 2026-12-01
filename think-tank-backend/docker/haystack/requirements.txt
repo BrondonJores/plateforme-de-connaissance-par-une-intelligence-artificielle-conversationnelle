@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+httpx
+haystack-ai
+ollama-haystack
+trafilatura
+python-multipart

@@ -1,0 +1,237 @@
+services:
+    laravel.test:
+        build:
+            context: ./vendor/laravel/sail/runtimes/8.5
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP:-1000}'
+        image: sail-8.5/app
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        ports:
+            - '${APP_PORT:-80}:80'
+            - '${VITE_PORT:-5173}:${VITE_PORT:-5173}'
+        environment:
+            WWWUSER: '${WWWUSER:-1000}'
+            LARAVEL_SAIL: 1
+            XDEBUG_MODE: '${SAIL_XDEBUG_MODE:-off}'
+            XDEBUG_CONFIG: '${SAIL_XDEBUG_CONFIG:-client_host=host.docker.internal}'
+            IGNITION_LOCAL_SITES_PATH: '${PWD}'
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+            - ai-network
+        depends_on:
+            - pgsql
+            - redis
+            - searxng
+            - haystack
+
+    horizon:
+        build:
+            context: ./vendor/laravel/sail/runtimes/8.5
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP:-1000}'
+        image: sail-8.5/app
+        entrypoint: []
+        user: sail
+        command: sh -lc 'cd /var/www/html && php artisan horizon'
+        environment:
+            WWWUSER: '${WWWUSER:-1000}'
+            LARAVEL_SAIL: 1
+            XDEBUG_MODE: '${SAIL_XDEBUG_MODE:-off}'
+            XDEBUG_CONFIG: '${SAIL_XDEBUG_CONFIG:-client_host=host.docker.internal}'
+            IGNITION_LOCAL_SITES_PATH: '${PWD}'
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+            - ai-network
+        depends_on:
+            - pgsql
+            - redis
+            - haystack
+        restart: unless-stopped
+
+    pgsql:
+        image: 'postgres:18-alpine'
+        ports:
+            - '${FORWARD_DB_PORT:-5432}:5432'
+        environment:
+            PGPASSWORD: '${DB_PASSWORD:-secret}'
+            POSTGRES_DB: '${DB_DATABASE}'
+            POSTGRES_USER: '${DB_USERNAME}'
+            POSTGRES_PASSWORD: '${DB_PASSWORD:-secret}'
+        volumes:
+            - 'sail-pgsql:/var/lib/postgresql'
+            - './vendor/laravel/sail/database/pgsql/create-testing-database.sql:/docker-entrypoint-initdb.d/10-create-testing-database.sql'
+        networks:
+            - sail
+        healthcheck:
+            test:
+                - CMD
+                - pg_isready
+                - '-q'
+                - '-d'
+                - '${DB_DATABASE}'
+                - '-U'
+                - '${DB_USERNAME}'
+            retries: 3
+            timeout: 5s
+
+    redis:
+        image: 'redis:alpine'
+        ports:
+            - '${FORWARD_REDIS_PORT:-6379}:6379'
+        volumes:
+            - 'sail-redis:/data'
+        networks:
+            - sail
+        healthcheck:
+            test:
+                - CMD
+                - redis-cli
+                - ping
+            retries: 3
+            timeout: 5s
+
+    searxng:
+        image: 'searxng/searxng:latest'
+        restart: unless-stopped
+        ports:
+            - '${FORWARD_SEARXNG_PORT:-8081}:8080'
+        volumes:
+            - './docker/searxng/settings.yml:/etc/searxng/settings.yml:ro'
+        networks:
+            - sail
+
+    haystack:
+        build:
+            context: ./docker/haystack
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        ports:
+            - '${FORWARD_HAYSTACK_PORT:-8010}:8000'
+        environment:
+            OLLAMA_URL: '${GEMMA_URL:-http://ollama:11434}'
+            OLLAMA_MODEL: '${GEMMA_MODEL:-gemma3:1b}'
+            WEB_SEARCH_ENABLED: '${WEB_SEARCH_ENABLED:-true}'
+            SEARXNG_URL: '${SEARXNG_URL:-http://searxng:8080}'
+            WEB_SEARCH_TIMEOUT: '${WEB_SEARCH_TIMEOUT:-10}'
+            WEB_SEARCH_MAX_RESULTS: '${WEB_SEARCH_MAX_RESULTS:-5}'
+            WEB_SEARCH_LANGUAGE: '${WEB_SEARCH_LANGUAGE:-fr}'
+            WEB_SEARCH_CATEGORIES: '${WEB_SEARCH_CATEGORIES:-general}'
+            WEB_SEARCH_SAFE_SEARCH: '${WEB_SEARCH_SAFE_SEARCH:-1}'
+            FETCH_MAX_LINKS: '${WEB_SEARCH_FETCH_MAX_SOURCES:-3}'
+            VOICE_ENABLED: '${VOICE_ENABLED:-false}'
+            VOICE_STT_ENABLED: '${VOICE_STT_ENABLED:-false}'
+            VOICE_STT_PROVIDER: '${VOICE_STT_PROVIDER:-whisper.cpp}'
+            VOICE_STT_LANGUAGE: '${VOICE_STT_LANGUAGE:-fr-FR}'
+            VOICE_STT_MAX_UPLOAD_MB: '${VOICE_STT_MAX_UPLOAD_MB:-10}'
+            VOICE_STT_BINARY: '${VOICE_STT_BINARY:-/opt/voice/bin/whisper-cli}'
+            VOICE_STT_MODEL: '${VOICE_STT_MODEL:-/models/whisper/ggml-base.bin}'
+            VOICE_RUNTIME_LIBRARY_PATH: '${VOICE_RUNTIME_LIBRARY_PATH:-/opt/voice/lib}'
+            VOICE_TTS_ENABLED: '${VOICE_TTS_ENABLED:-false}'
+            VOICE_TTS_PROVIDER: '${VOICE_TTS_PROVIDER:-piper}'
+            VOICE_TTS_VOICE: '${VOICE_TTS_VOICE:-fr_FR-upmc-medium}'
+            VOICE_TTS_BINARY: '${VOICE_TTS_BINARY:-/opt/voice/bin/piper}'
+            VOICE_TTS_MODEL: '${VOICE_TTS_MODEL:-/models/piper/fr_FR-upmc-medium.onnx}'
+            VOICE_TTS_MODELS: '${VOICE_TTS_MODELS:-{"fr_FR-upmc-medium":"/models/piper/fr_FR-upmc-medium.onnx","fr_FR-siwis-medium":"/models/piper/fr_FR-siwis-medium.onnx"}}'
+        volumes:
+            - './docker/voice/models:/models'
+        networks:
+            - sail
+            - ai-network
+        depends_on:
+            - searxng
+
+    realtime-voice:
+        build:
+            context: ./docker/realtime
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        ports:
+            - '${FORWARD_REALTIME_VOICE_PORT:-8011}:8000'
+        environment:
+            OPENAI_API_KEY: '${OPENAI_API_KEY:-}'
+            VOICE_REALTIME_ENABLED: '${VOICE_REALTIME_ENABLED:-false}'
+            VOICE_REALTIME_MODEL: '${VOICE_REALTIME_MODEL:-gpt-realtime}'
+            VOICE_REALTIME_VOICE: '${VOICE_REALTIME_VOICE:-verse}'
+            VOICE_REALTIME_LANGUAGE: '${VOICE_REALTIME_LANGUAGE:-fr}'
+            VOICE_REALTIME_TRANSCRIPTION_MODEL: '${VOICE_REALTIME_TRANSCRIPTION_MODEL:-gpt-4o-mini-transcribe}'
+            VOICE_REALTIME_INSTRUCTIONS: '${VOICE_REALTIME_INSTRUCTIONS:-Tu es l assistant vocal de l institut. Réponds en français, de façon naturelle, concise et conversationnelle.}'
+            VOICE_REALTIME_IDLE_TIMEOUT_MS: '${VOICE_REALTIME_IDLE_TIMEOUT_MS:-6000}'
+            VOICE_REALTIME_SILENCE_DURATION_MS: '${VOICE_REALTIME_SILENCE_DURATION_MS:-700}'
+            VOICE_REALTIME_PREFIX_PADDING_MS: '${VOICE_REALTIME_PREFIX_PADDING_MS:-300}'
+            VOICE_REALTIME_VAD_THRESHOLD: '${VOICE_REALTIME_VAD_THRESHOLD:-0.5}'
+            VOICE_REALTIME_SESSION_TTL_SECONDS: '${VOICE_REALTIME_SESSION_TTL_SECONDS:-600}'
+            LIVEKIT_WS_URL: '${LIVEKIT_INTERNAL_WS_URL:-ws://livekit:7880}'
+            LIVEKIT_API_KEY: '${LIVEKIT_API_KEY:-devkey}'
+            LIVEKIT_API_SECRET: '${LIVEKIT_API_SECRET:-secret}'
+            LIVEKIT_AGENT_IDENTITY: '${LIVEKIT_AGENT_IDENTITY:-nora-live}'
+            LIVEKIT_AGENT_NAME: '${LIVEKIT_AGENT_NAME:-Nora}'
+            ASSISTANT_NAME: '${ASSISTANT_NAME:-Nora}'
+            ASSISTANT_API_URL: '${ASSISTANT_API_URL:-http://laravel.test}'
+            ASSISTANT_STREAM_PATH: '${ASSISTANT_STREAM_PATH:-/api/v1/assistant/stream}'
+            ASSISTANT_METADATA_PATH_TEMPLATE: '${ASSISTANT_METADATA_PATH_TEMPLATE:-/api/v1/assistant/stream/{request_id}/metadata}'
+            ASSISTANT_REQUEST_TIMEOUT: '${ASSISTANT_REQUEST_TIMEOUT:-120}'
+        networks:
+            - sail
+            - ai-network
+
+    pipecat-agent:
+        build:
+            context: ./docker/pipecat-agent
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        ports:
+            - '${FORWARD_PIPECAT_AGENT_PORT:-8012}:8000'
+        environment:
+            NORA_VOICE_AGENT_ENABLED: '${NORA_VOICE_AGENT_ENABLED:-false}'
+            NORA_VOICE_AGENT_NAME: '${ASSISTANT_NAME:-Nora}'
+            NORA_VOICE_AGENT_TRANSPORT: '${NORA_VOICE_AGENT_TRANSPORT:-livekit}'
+            NORA_VOICE_AGENT_MODE: '${NORA_VOICE_AGENT_MODE:-local-pipeline}'
+            NORA_VOICE_AGENT_LANGUAGE: '${NORA_VOICE_AGENT_LANGUAGE:-fr}'
+            LIVEKIT_INTERNAL_WS_URL: '${LIVEKIT_INTERNAL_WS_URL:-ws://livekit:7880}'
+            LIVEKIT_API_KEY: '${LIVEKIT_API_KEY:-devkey}'
+            LIVEKIT_API_SECRET: '${LIVEKIT_API_SECRET:-secret}'
+            LIVEKIT_AGENT_IDENTITY: '${LIVEKIT_AGENT_IDENTITY:-nora-live}'
+            LIVEKIT_AGENT_NAME: '${LIVEKIT_AGENT_NAME:-Nora}'
+            LIVEKIT_ROOM_PREFIX: '${LIVEKIT_ROOM_PREFIX:-assistant}'
+            GEMMA_URL: '${GEMMA_URL:-http://ollama:11434}'
+            GEMMA_MODEL: '${GEMMA_MODEL:-gemma3:1b}'
+            NORA_VOICE_AGENT_STT_PROVIDER: '${NORA_VOICE_AGENT_STT_PROVIDER:-whisper}'
+            NORA_VOICE_AGENT_STT_MODEL: '${NORA_VOICE_AGENT_STT_MODEL:-base}'
+            NORA_VOICE_AGENT_TTS_PROVIDER: '${NORA_VOICE_AGENT_TTS_PROVIDER:-piper}'
+            VOICE_TTS_VOICE: '${VOICE_TTS_VOICE:-fr_FR-upmc-medium}'
+            ASSISTANT_API_URL: '${ASSISTANT_API_URL:-http://laravel.test}'
+            ASSISTANT_STREAM_PATH: '${ASSISTANT_STREAM_PATH:-/api/v1/assistant/stream}'
+            ASSISTANT_METADATA_PATH_TEMPLATE: '${ASSISTANT_METADATA_PATH_TEMPLATE:-/api/v1/assistant/stream/{request_id}/metadata}'
+            ASSISTANT_REQUEST_TIMEOUT: '${ASSISTANT_REQUEST_TIMEOUT:-120}'
+        networks:
+            - sail
+            - ai-network
+
+    livekit:
+        image: livekit/livekit-server:latest
+        restart: unless-stopped
+        command: ["--dev", "--bind", "0.0.0.0"]
+        ports:
+            - '${FORWARD_LIVEKIT_PORT:-7880}:7880'
+        networks:
+            - sail
+            - ai-network
+
+networks:
+    sail:
+        driver: bridge
+    ai-network:
+        external: true
+
+volumes:
+    sail-pgsql:
+        driver: local
+    sail-redis:
+        driver: local

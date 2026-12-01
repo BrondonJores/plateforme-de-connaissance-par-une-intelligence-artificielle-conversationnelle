@@ -1,0 +1,17 @@
+/.env
+/models/*
+!/models/.gitkeep
+mesh/server/.venv/
+mesh/server/__pycache__/
+mesh/demo/__pycache__/
+mesh/android/.gradle/
+mesh/android/build/
+mesh/android/app/build/
+mesh/android/local.properties
+desktop/dist/
+desktop/resources/
+desktop/node_modules/
+desktop/.tmp/
+desktop/bin/
+frontend/.env
+/docker/voice/models/whisper/think-tank-backend/docker/voice/models/whisper/ggml-base.bin

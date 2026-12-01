@@ -1,0 +1,6 @@
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.6
+httpx==0.28.1
+pipecat-ai==0.0.70
+livekit==1.0.11

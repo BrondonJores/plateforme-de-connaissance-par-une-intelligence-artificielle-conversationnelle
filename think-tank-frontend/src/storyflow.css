@@ -1,0 +1,79 @@
+@layer utilities {
+  .page-storyflow {
+    scroll-snap-type: y proximity;
+  }
+
+  .page-storyflow > section {
+    min-height: 100svh;
+    scroll-snap-align: start;
+  }
+
+  .page-storyflow > section:nth-of-type(odd) {
+    background: linear-gradient(180deg, #edf4fa 0%, #f7f4ee 100%);
+  }
+
+  .page-storyflow > section > .section-shell,
+  .page-storyflow > section.section-shell {
+    width: 100%;
+  }
+
+  .detail-story__main > .premium-panel {
+    border: 1px solid rgba(194, 214, 229, 0.28);
+    background: linear-gradient(180deg, rgba(249, 246, 240, 0.97), rgba(255, 255, 255, 0.95));
+    box-shadow: 0 26px 60px rgba(9, 25, 38, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  }
+
+  .detail-story__main .article-html {
+    color: #445966;
+  }
+
+  .detail-story__main .article-html h2,
+  .detail-story__main .article-html h3 {
+    color: #16324a;
+  }
+
+  .detail-story__aside > .premium-panel,
+  .detail-story__aside > section.premium-panel {
+    border-color: rgba(195, 214, 229, 0.2);
+    background: linear-gradient(180deg, rgba(18, 41, 60, 0.86), rgba(26, 58, 84, 0.92));
+    box-shadow: 0 24px 55px rgba(8, 22, 35, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    color: white;
+  }
+
+  .detail-story__aside > .premium-panel p,
+  .detail-story__aside > section.premium-panel p,
+  .detail-story__aside > .premium-panel li,
+  .detail-story__aside > section.premium-panel li {
+    color: rgba(231, 241, 248, 0.8);
+  }
+
+  .detail-story__aside > .premium-panel .text-\[\#16324A\],
+  .detail-story__aside > section.premium-panel .text-\[\#16324A\] {
+    color: white !important;
+  }
+
+  .detail-story__aside > .premium-panel .text-\[\#2E5D86\],
+  .detail-story__aside > section.premium-panel .text-\[\#2E5D86\] {
+    color: #a8c7df !important;
+  }
+
+  .detail-story__aside > .premium-panel a,
+  .detail-story__aside > section.premium-panel a,
+  .detail-story__aside > .premium-panel button,
+  .detail-story__aside > section.premium-panel button {
+    color: white;
+  }
+}
+
+@media (max-width: 1023px) {
+  @layer utilities {
+    .page-storyflow {
+      scroll-snap-type: none;
+    }
+
+    .page-storyflow > section {
+      min-height: auto;
+      scroll-snap-align: none;
+    }
+  }
+}
